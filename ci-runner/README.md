@@ -79,7 +79,7 @@ sequenceDiagram
 5. In `finally`: download `reports/`, then delete the sandbox. Ctrl-C takes the same path.
 6. Print one summary line with the timings and the cost.
 
-The code is small on purpose. Each runner is about 550 lines, comments included, across seven files:
+The code is small on purpose. Each runner is about 650 lines, comments included, across eight files:
 
 | File | Does |
 | --- | --- |
@@ -87,6 +87,7 @@ The code is small on purpose. Each runner is about 550 lines, comments included,
 | `ci/key.ts` / `key.py` | The snapshot key |
 | `ci/sync.ts` / `sync.py` | Tree up (tar.gz), `reports/` down, JUnit counting |
 | `ci/sandbox.ts` / `sandbox.py` | SDK helpers: group get-or-create, streaming exec, safe terminate |
+| `ci/cost.ts` / `cost.py` | Plan prices, the per-run cost estimate, and number formatting |
 | `ci/warm.ts` / `warm.py` | Build the snapshot; `clean-snapshots` |
 | `ci/run.ts` / `run.py` | The hot path and the CLI (`test`, `warm`, `clean-snapshots`) |
 | `ci/setup.sh` | Everything that goes into the snapshot |
@@ -142,11 +143,10 @@ The trade-offs:
   once, outside the test loop. You can still take a runtime snapshot on top to get warm processes.
 - Restores always use the image the snapshot came from, and only within the same sandbox group.
 
-> **Open question, to verify on a real account (milestone 1 spike):** whether `dockerd` and the
-> Compose Postgres come back healthy from a runtime snapshot, and whether the default image ships
-> Docker. `ci/setup.sh` installs Docker with `get.docker.com` if it's missing, and starts `dockerd`
-> directly if there's no systemd. If Docker doesn't survive a restore, the fallback is to install
-> Postgres from apt in `setup.sh`. Nothing else changes.
+The default image doesn't ship Docker, so `ci/setup.sh` installs it with `get.docker.com`. The
+sandbox can't start the Docker service through systemd, so the script then starts `dockerd`
+directly. Both the daemon and the Compose Postgres come back healthy from the runtime snapshot: a
+restore takes under a second, and the integration tests can connect to Postgres right away.
 
 ### `ttlSeconds` instead of a cleanup job
 

@@ -17,7 +17,7 @@ Each language folder is self-contained. You can copy it into your own repo and i
 - Your workspace ID (`tea-...`, shown in your workspace settings in the Render Dashboard) exported as
   `RENDER_WORKSPACE_ID`. The SDKs need it for every sandbox call.
 - For TypeScript: Node.js 22.18 or later (it runs `.ts` files directly).
-- For Python: Python 3.11 or later and [uv](https://docs.astral.sh/uv/).
+- For Python: Python 3.11.4 or later and [uv](https://docs.astral.sh/uv/).
 - `git`, `make` and `tar`.
 - Optional, to run the tests on your laptop too: Docker, for the Postgres in `compose.yaml`.
 
