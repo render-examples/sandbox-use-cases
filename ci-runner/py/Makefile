@@ -1,6 +1,8 @@
 # ci-runner (Python). `make help` lists the targets.
 
-export DATABASE_URL ?= postgres://postgres:postgres@localhost:5432/app
+# PG_PORT: the host port for the Postgres in compose.yaml, if 5432 is taken on your machine.
+export PG_PORT ?= 5432
+export DATABASE_URL ?= postgres://postgres:postgres@localhost:$(PG_PORT)/app
 # Read by the runner (ci/config.py): PLAN, SANDBOX_GROUP, TIMEOUT_SECONDS, EGRESS.
 export PLAN ?= 4c-8g
 
@@ -24,8 +26,9 @@ warm: ## Rebuild the warm snapshot for PLAN now
 clean-snapshots: ## Delete this example's snapshots (they also expire after 7 days unused)
 	@uv run python -m ci.run clean-snapshots
 
-test-ci: ## Test the runner itself (fake SDK, no Render account needed)
+test-ci: ## Test the runner itself (fake SDK, no Render account needed) and type-check it against the real SDK
 	uv run pytest ci/tests
+	uv run pyright
 
 db-up: ## Start Postgres from compose.yaml and wait until it is healthy
 	docker compose up -d --wait

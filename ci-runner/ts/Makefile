@@ -1,11 +1,13 @@
 # ci-runner (TypeScript). `make help` lists the targets.
 
-export DATABASE_URL ?= postgres://postgres:postgres@localhost:5432/app
+# PG_PORT: the host port for the Postgres in compose.yaml, if 5432 is taken on your machine.
+export PG_PORT ?= 5432
+export DATABASE_URL ?= postgres://postgres:postgres@localhost:$(PG_PORT)/app
 # Read by the runner (ci/config.ts): PLAN, SANDBOX_GROUP, TIMEOUT_SECONDS, EGRESS.
 export PLAN ?= 4c-8g
 
 .DEFAULT_GOAL := help
-.PHONY: help test test-remote warm clean-snapshots test-ci db-up typecheck
+.PHONY: help test test-remote warm clean-snapshots test-ci db-up typecheck lint
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-16s %s\n", $$1, $$2}'
@@ -33,6 +35,9 @@ test-ci: | node_modules ## Test the runner itself (fake SDK, no Render account n
 
 typecheck: | node_modules ## Type-check app and runner
 	npx tsc --noEmit
+
+lint: | node_modules ## Check formatting and lint rules (Biome, see biome.json)
+	npx biome check .
 
 db-up: ## Start Postgres from compose.yaml and wait until it is healthy
 	docker compose up -d --wait
