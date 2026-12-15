@@ -14,7 +14,7 @@ import {
   type SandboxesClient,
   SandboxSnapshotNotFoundError,
 } from "@renderinc/sdk";
-import { type Config, checkCredentials, ConfigError, readConfig, WORKDIR } from "./config.ts";
+import { type Config, ConfigError, checkCredentials, readConfig, WORKDIR } from "./config.ts";
 import { formatBytes, formatSeconds, formatUsd, runCostUsd } from "./cost.ts";
 import { snapshotKey } from "./key.ts";
 import { execStream, getOrCreateGroup, log, sandboxName, terminate } from "./sandbox.ts";

@@ -1,6 +1,6 @@
 // Builds the warm snapshot: a sandbox with Docker, Postgres, deps and browsers installed and running.
 // Runs only when the snapshot key changes (or on `make warm`).
-import { SandboxSnapshotNotReadyError, type SandboxesClient } from "@renderinc/sdk";
+import { type SandboxesClient, SandboxSnapshotNotReadyError } from "@renderinc/sdk";
 import { type Config, SNAPSHOT_TTL_SECONDS, WARM_TIMEOUT_SECONDS, WORKDIR } from "./config.ts";
 import { formatBytes, formatSeconds, formatUsd, runCostUsd, storageUsdPerMonth } from "./cost.ts";
 import { execStream, log, sandboxName, terminate } from "./sandbox.ts";
@@ -80,7 +80,7 @@ export async function cleanSnapshots(sandboxes: SandboxesClient, config: Config,
         log(`! skipped ${snapshot.id} ${snapshot.name}: still being captured`);
       }
     }
-    if (page.length < 100) break;
+    if (page.length === 0) break; // a short page isn't the last one; only an empty page is
     cursor = page.at(-1)?.cursor;
   }
   return deleted;

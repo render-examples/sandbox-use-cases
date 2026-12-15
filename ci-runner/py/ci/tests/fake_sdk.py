@@ -10,6 +10,7 @@ from types import SimpleNamespace
 from render.sandbox import (
     SandboxExecExit,
     SandboxExecOutput,
+    SandboxNotFoundError,
     SnapshotNotFoundError,
     SyncSandboxClient,
     SyncSnapshotClient,
@@ -82,6 +83,13 @@ class FakeSandboxes:
     def list(self, *, name=None):
         return SimpleNamespace(sandboxes=[s for s in self.sandboxes.values() if s.name == name])
 
+    @same_signature_as(SyncSandboxClient.from_id)
+    def from_id(self, sandbox_id: str):
+        sandbox = self.sandboxes.get(sandbox_id)
+        if sandbox is None or sandbox.status == "terminated":
+            raise SandboxNotFoundError(f"sandbox {sandbox_id} not found", status_code=404)
+        return sandbox
+
     @same_signature_as(SyncSandboxClient.terminate)
     def terminate(self, sandbox_id: str):
         self.calls.append(f"terminate {sandbox_id}")
@@ -120,8 +128,11 @@ class FakeSnapshots:
 
     @same_signature_as(SyncSnapshotClient.list)
     def list(self, *, sandbox_group_id, cursor=None, limit=None):
+        # Everything fits on the first page, so a cursor (asking for the next page) gets an empty one.
+        if cursor:
+            return SimpleNamespace(snapshots=[], next_cursor=None)
         snapshots = [SimpleNamespace(id=f"snp-{i + 1}", name=n) for i, n in enumerate(self.names)]
-        return SimpleNamespace(snapshots=snapshots, next_cursor=None)
+        return SimpleNamespace(snapshots=snapshots, next_cursor=snapshots[-1].id if snapshots else None)
 
     @same_signature_as(SyncSnapshotClient.delete)
     def delete(self, *, sandbox_group_id, snapshot_id):

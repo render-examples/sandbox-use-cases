@@ -1,13 +1,14 @@
 // The run flow against a fake SDK: warm-on-miss, exit codes, and no leaked sandboxes.
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { AbortError, SandboxEndedError } from "@renderinc/sdk";
+import { AbortError, RenderError, SandboxEndedError } from "@renderinc/sdk";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { readConfig, ROOT } from "../config.ts";
+import { ROOT, readConfig } from "../config.ts";
 import { snapshotKey } from "../key.ts";
 import { main, runRemote } from "../run.ts";
+import { CLEANUP_TIMEOUT_MS, ENDED_CHECK_MS, terminate } from "../sandbox.ts";
 import { FakeSandboxes } from "./fake-sdk.ts";
 
 let output: string;
@@ -26,6 +27,24 @@ afterEach(() => {
 });
 
 const config = () => ({ ...readConfig({}), root: ROOT });
+
+/** Runs `start()` with `setTimeout` faked, moving fake time forward until it settles. */
+async function withFastTimers<T>(start: () => Promise<T>): Promise<T> {
+  vi.useFakeTimers({ toFake: ["setTimeout"] });
+  try {
+    let settled = false;
+    const promise = start().finally(() => {
+      settled = true;
+    });
+    while (!settled) {
+      await new Promise((resolve) => setImmediate(resolve)); // let real I/O (git, tar) finish
+      await vi.advanceTimersByTimeAsync(500);
+    }
+    return await promise;
+  } finally {
+    vi.useRealTimers();
+  }
+}
 
 async function warmFake(): Promise<FakeSandboxes> {
   const fake = new FakeSandboxes();
@@ -124,6 +143,19 @@ describe("runRemote", () => {
   });
 });
 
+describe("terminate", () => {
+  it("gives up on a hung terminate() instead of blocking cleanup", async () => {
+    vi.useFakeTimers();
+    const fake = new FakeSandboxes();
+    fake.terminate = () => new Promise<void>(() => {});
+    const done = terminate(fake.asClient(), "sbx-1", "ci-runner-ts-test");
+    await vi.advanceTimersByTimeAsync(CLEANUP_TIMEOUT_MS);
+    await done;
+    vi.useRealTimers();
+    expect(output).toContain("! could not delete sandbox sbx-1: no answer in 15s (its timeout will end it)\n");
+  });
+});
+
 describe("main", () => {
   it("returns 130 and deletes the sandbox on Ctrl-C during the tests", async () => {
     const fake = await warmFake();
@@ -154,6 +186,34 @@ describe("main", () => {
       throw new SandboxEndedError("sandbox terminated", 409, "terminated");
     };
     expect(await main(["test"], fake.asClient())).toBe(124);
+    expect(fake.live()).toEqual([]);
+  });
+
+  it("returns 124 when the exec stream just stops because the sandbox timed out", async () => {
+    const fake = await warmFake();
+    fake.makeTest = async function* () {
+      yield { type: "output", stream: "stdout", data: "hanging…\n" };
+      throw new RenderError("Sandbox exec stream ended without a terminal event.");
+    };
+    // What the real API does: `running` for a moment after the stream closes, then `terminated`.
+    let checks = 0;
+    const get = fake.get.bind(fake);
+    fake.get = async (id) => ({ ...(await get(id)), status: ++checks > 1 ? "terminated" : "running" });
+    expect(await withFastTimers(() => main(["test"], fake.asClient()))).toBe(124);
+    expect(checks).toBe(2);
+    expect(output).toContain("did it hit TIMEOUT_SECONDS?");
+    expect(fake.live()).toEqual([]);
+  });
+
+  it("returns 1 when the exec stream drops but the sandbox is still running", async () => {
+    const fake = await warmFake();
+    fake.makeTest = async function* () {
+      yield { type: "output", stream: "stdout", data: "running…\n" };
+      throw new RenderError("Sandbox exec stream ended without a terminal event.");
+    };
+    const started = performance.now();
+    expect(await withFastTimers(() => main(["test"], fake.asClient()))).toBe(1);
+    expect(performance.now() - started).toBeLessThan(ENDED_CHECK_MS); // fake time, not real waiting
     expect(fake.live()).toEqual([]);
   });
 
