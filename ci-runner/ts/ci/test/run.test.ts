@@ -7,7 +7,7 @@ import { AbortError, SandboxEndedError } from "@renderinc/sdk";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readConfig, ROOT } from "../config.ts";
 import { snapshotKey } from "../key.ts";
-import { main, testRemote } from "../run.ts";
+import { main, runRemote } from "../run.ts";
 import { FakeSandboxes } from "./fake-sdk.ts";
 
 let output: string;
@@ -33,10 +33,10 @@ async function warmFake(): Promise<FakeSandboxes> {
   return fake;
 }
 
-describe("testRemote", () => {
+describe("runRemote", () => {
   it("restores, syncs, runs make test and deletes the sandbox", async () => {
     const fake = await warmFake();
-    expect(await testRemote(fake.asClient(), config())).toBe(0);
+    expect(await runRemote(fake.asClient(), config())).toBe(0);
     expect(fake.calls).toEqual([expect.stringMatching(/^create from ci-runner-ts-4c-8g-/), "terminate sbx-1"]);
     expect(fake.uploads).toEqual(["/tmp/ci-runner-sync.tgz"]);
     expect(fake.execs.at(-2)).toBe('cd "$HOME/ci-runner" && make test');
@@ -46,7 +46,7 @@ describe("testRemote", () => {
 
   it("passes env and the hard timeout at restore, not at warm", async () => {
     const fake = new FakeSandboxes();
-    await testRemote(fake.asClient(), { ...config(), egress: "deny-all" });
+    await runRemote(fake.asClient(), { ...config(), egress: "deny-all" });
     const [warmBox, testBox] = [...fake.sandboxes.values()] as Record<string, unknown>[];
     expect(warmBox.env).toBeUndefined();
     expect(testBox).toMatchObject({ env: { CI: "true" }, timeoutSeconds: 600, networkPolicy: { type: "deny-all" } });
@@ -54,7 +54,7 @@ describe("testRemote", () => {
 
   it("warms when the snapshot is missing, then retries once", async () => {
     const fake = new FakeSandboxes();
-    expect(await testRemote(fake.asClient(), config())).toBe(0);
+    expect(await runRemote(fake.asClient(), config())).toBe(0);
     const key = await snapshotKey(ROOT, "ts", "4c-8g");
     expect(fake.calls).toEqual([
       `create from ${key}`,
@@ -72,7 +72,7 @@ describe("testRemote", () => {
   it("gives up if the snapshot is still missing after warming", async () => {
     const fake = new FakeSandboxes();
     fake.snapshots.create = async () => ({}) as never; // a snapshot that never shows up
-    await expect(testRemote(fake.asClient(), config())).rejects.toThrow(/not found/);
+    await expect(runRemote(fake.asClient(), config())).rejects.toThrow(/not found/);
     expect(fake.calls.filter((c) => c.startsWith("create from"))).toHaveLength(2);
     expect(fake.live()).toEqual([]);
   });
@@ -83,7 +83,7 @@ describe("testRemote", () => {
       yield { type: "output", stream: "stderr", data: "1 failed\n" };
       yield { type: "exit", exit_code: 2 };
     };
-    expect(await testRemote(fake.asClient(), config())).toBe(2);
+    expect(await runRemote(fake.asClient(), config())).toBe(2);
     expect(fake.live()).toEqual([]);
     expect(output).toMatch(/✗ exit 2 · /);
   });
@@ -94,7 +94,7 @@ describe("testRemote", () => {
       yield { type: "output", stream: "stdout", data: "starting\n" };
       throw new SandboxEndedError("sandbox terminated", 409, "terminated");
     };
-    await expect(testRemote(fake.asClient(), config())).rejects.toThrow("sandbox terminated");
+    await expect(runRemote(fake.asClient(), config())).rejects.toThrow("sandbox terminated");
     expect(fake.calls.at(-1)).toBe("terminate sbx-1");
     expect(fake.live()).toEqual([]);
   });
@@ -115,7 +115,7 @@ describe("testRemote", () => {
       yield { type: "exit", exit_code: 1 };
     };
 
-    expect(await testRemote(fake.asClient(), { ...config(), root })).toBe(1);
+    expect(await runRemote(fake.asClient(), { ...config(), root })).toBe(1);
     expect(existsSync(join(root, "reports/junit.xml"))).toBe(true);
     expect(output).toContain("→ reports/ downloaded\n");
     expect(output).toMatch(/✗ 1 failed, 1 passed · /);

@@ -22,7 +22,7 @@ import { cleanSnapshots, warm } from "./warm.ts";
 
 export type Timings = { wall: number; create: number; sync: number; test: number; billed: number };
 
-export async function testRemote(sandboxes: SandboxesClient, config: Config, signal?: AbortSignal): Promise<number> {
+export async function runRemote(sandboxes: SandboxesClient, config: Config, signal?: AbortSignal): Promise<number> {
   const started = performance.now() / 1000;
   const now = () => performance.now() / 1000;
   const key = await snapshotKey(config.root, config.lang, config.plan);
@@ -123,7 +123,7 @@ export async function main(args: string[], sandboxes?: SandboxesClient): Promise
     }
     switch (command) {
       case "test":
-        return await testRemote(sandboxes, config, controller.signal);
+        return await runRemote(sandboxes, config, controller.signal);
       case "warm": {
         const group = await getOrCreateGroup(sandboxes, config.group);
         await warm(sandboxes, config, group.id, await snapshotKey(config.root, config.lang, config.plan), controller.signal);
