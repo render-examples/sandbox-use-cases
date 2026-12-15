@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import {
   AbortError,
   Render,
+  type Sandbox,
   SandboxEndedError,
   type SandboxesClient,
   SandboxSnapshotNotFoundError,
@@ -23,8 +24,8 @@ import { cleanSnapshots, warm } from "./warm.ts";
 export type Timings = { wall: number; create: number; sync: number; test: number; billed: number };
 
 export async function runRemote(sandboxes: SandboxesClient, config: Config, signal?: AbortSignal): Promise<number> {
-  const started = performance.now() / 1000;
   const now = () => performance.now() / 1000;
+  const started = now();
   const key = await snapshotKey(config.root, config.lang, config.plan);
   const group = await getOrCreateGroup(sandboxes, config.group);
   const name = sandboxName(config.lang);
@@ -48,7 +49,7 @@ export async function runRemote(sandboxes: SandboxesClient, config: Config, sign
   let counts: TestCounts | undefined;
   log(`→ restoring ${key} on ${config.plan}`);
   try {
-    let sandbox;
+    let sandbox: Sandbox;
     try {
       sandbox = await restore();
     } catch (err) {
@@ -126,7 +127,8 @@ export async function main(args: string[], sandboxes?: SandboxesClient): Promise
         return await runRemote(sandboxes, config, controller.signal);
       case "warm": {
         const group = await getOrCreateGroup(sandboxes, config.group);
-        await warm(sandboxes, config, group.id, await snapshotKey(config.root, config.lang, config.plan), controller.signal);
+        const key = await snapshotKey(config.root, config.lang, config.plan);
+        await warm(sandboxes, config, group.id, key, controller.signal);
         return 0;
       }
       case "clean-snapshots": {

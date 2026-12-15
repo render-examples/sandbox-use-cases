@@ -130,7 +130,8 @@ def main(args: list[str], sandboxes: SyncSandboxClient | None = None) -> int:
             return run_remote(sandboxes, config)
         if command == "warm":
             group = get_or_create_group(sandboxes, config.group)
-            warm(sandboxes, config, group.id, snapshot_key(config.root, config.lang, config.plan))
+            key = snapshot_key(config.root, config.lang, config.plan)
+            warm(sandboxes, config, group.id, key)
             return 0
         if command == "clean-snapshots":
             group = get_or_create_group(sandboxes, config.group)

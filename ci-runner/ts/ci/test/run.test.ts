@@ -41,7 +41,9 @@ describe("runRemote", () => {
     expect(fake.uploads).toEqual(["/tmp/ci-runner-sync.tgz"]);
     expect(fake.execs.at(-2)).toBe('cd "$HOME/ci-runner" && make test');
     expect(fake.live()).toEqual([]);
-    expect(output).toMatch(/✓ passed · \d+\.\ds wall \(create \d+\.\ds · sync \d+\.\ds · test \d+\.\ds\) · 4c-8g · (<\$0\.001|~\$\d\.\d{3})\n$/);
+    expect(output).toMatch(
+      /✓ passed · \d+\.\ds wall \(create \d+\.\ds · sync \d+\.\ds · test \d+\.\ds\) · 4c-8g · (<\$0\.001|~\$\d\.\d{3})\n$/,
+    );
   });
 
   it("passes env and the hard timeout at restore, not at warm", async () => {
@@ -148,6 +150,7 @@ describe("main", () => {
   it("returns 124 when the sandbox hits its timeout", async () => {
     const fake = await warmFake();
     fake.makeTest = async function* () {
+      yield { type: "output", stream: "stdout", data: "hanging…\n" };
       throw new SandboxEndedError("sandbox terminated", 409, "terminated");
     };
     expect(await main(["test"], fake.asClient())).toBe(124);

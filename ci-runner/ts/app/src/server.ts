@@ -28,10 +28,9 @@ export function buildServer(pool: pg.Pool): FastifyInstance {
   app.post<{ Body: { title?: unknown } }>("/api/todos", async (req, reply) => {
     const title = parseTitle(req.body?.title);
     if (!title.ok) return reply.code(400).send({ error: title.error });
-    const { rows } = await pool.query<Todo>(
-      `INSERT INTO todos (title) VALUES ($1) RETURNING ${COLUMNS}`,
-      [title.value],
-    );
+    const { rows } = await pool.query<Todo>(`INSERT INTO todos (title) VALUES ($1) RETURNING ${COLUMNS}`, [
+      title.value,
+    ]);
     return reply.code(201).send(rows[0]);
   });
 
@@ -39,10 +38,10 @@ export function buildServer(pool: pg.Pool): FastifyInstance {
     const id = parseId(req.params.id);
     if (!id.ok) return reply.code(400).send({ error: id.error });
     if (typeof req.body?.done !== "boolean") return reply.code(400).send({ error: "done must be a boolean" });
-    const { rows } = await pool.query<Todo>(
-      `UPDATE todos SET done = $2 WHERE id = $1 RETURNING ${COLUMNS}`,
-      [id.value, req.body.done],
-    );
+    const { rows } = await pool.query<Todo>(`UPDATE todos SET done = $2 WHERE id = $1 RETURNING ${COLUMNS}`, [
+      id.value,
+      req.body.done,
+    ]);
     if (rows.length === 0) return reply.code(404).send({ error: "not found" });
     return rows[0];
   });

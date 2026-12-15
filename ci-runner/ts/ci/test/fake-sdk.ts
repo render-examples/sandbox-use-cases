@@ -1,18 +1,16 @@
 // An in-memory stand-in for `new Render().sandboxes`, with just the calls the runner makes.
 // Tests script what each `exec` does and then inspect what happened.
-import {
-  AbortError,
-  SandboxSnapshotNotFoundError,
-  type SandboxesClient,
-  type SandboxExecEvent,
-} from "@renderinc/sdk";
+import { AbortError, SandboxSnapshotNotFoundError, type SandboxesClient, type SandboxExecEvent } from "@renderinc/sdk";
 
 type Script = (command: string, signal?: AbortSignal) => AsyncGenerator<SandboxExecEvent>;
 
 export class FakeSandboxes {
   groups: { id: string; name: string }[] = [];
   snapshots = new FakeSnapshots(this);
-  sandboxes = new Map<string, { id: string; name?: string; status: string; snapshotName?: string; env?: Record<string, string> }>();
+  sandboxes = new Map<
+    string,
+    { id: string; name?: string; status: string; snapshotName?: string; env?: Record<string, string> }
+  >();
   calls: string[] = [];
   execs: string[] = [];
   uploads: string[] = [];
@@ -115,7 +113,13 @@ class FakeSnapshots {
   async create({ sandboxId, name }: { sandboxId: string; name: string }) {
     this.parent.calls.push(`snapshot ${name}`);
     this.names.add(name);
-    return { id: `snp-${this.names.size}`, sandboxGroupId: "sbg-1", sourceSandboxId: sandboxId, name, sizeBytes: 1.5e9 };
+    return {
+      id: `snp-${this.names.size}`,
+      sandboxGroupId: "sbg-1",
+      sourceSandboxId: sandboxId,
+      name,
+      sizeBytes: 1.5e9,
+    };
   }
 
   async list() {

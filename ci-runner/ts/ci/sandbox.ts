@@ -51,7 +51,11 @@ export async function execQuiet(sandboxes: SandboxesClient, sandboxId: string, c
  * Terminates the sandbox. Without an ID (interrupted mid-create), finds it by name instead.
  * Never throws: it runs in `finally`, where an error would hide the one that got us there.
  */
-export async function terminate(sandboxes: SandboxesClient, sandboxId: string | undefined, name: string): Promise<void> {
+export async function terminate(
+  sandboxes: SandboxesClient,
+  sandboxId: string | undefined,
+  name: string,
+): Promise<void> {
   try {
     const ids = sandboxId
       ? [sandboxId]
