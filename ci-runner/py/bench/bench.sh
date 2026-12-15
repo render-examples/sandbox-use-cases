@@ -6,7 +6,7 @@
 #   N=10 PLANS="4c-8g" bench/bench.sh
 #   LOCAL=1 bench/bench.sh                # also time `make test` here (needs Postgres, see `make db-up`)
 #
-# Needs RENDER_API_KEY and RENDER_WORKSPACE_ID. Costs about N × $0.01 per plan, plus one warm per plan.
+# Needs RENDER_API_KEY and RENDER_WORKSPACE_ID. Each run costs a fraction of a cent; each warm about a cent.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -18,8 +18,10 @@ LOG=bench/bench.log
 
 # Prints the median of the numbers on stdin.
 median() { sort -n | awk '{ a[NR] = $1 } END { printf "%.1f\n", (NR % 2 ? a[(NR + 1) / 2] : (a[NR / 2] + a[NR / 2 + 1]) / 2) }'; }
-# Pulls one field out of the summary line, e.g. `field wall` → 19.8
-field() { sed -E "s/.* ([0-9.]+)s $1.*/\1/; t; s/.*$1 ([0-9.]+)s.*/\1/"; }
+# Pulls one field out of the summary line, e.g. `field wall` → 5.8. grep -o, so it works with BSD and GNU tools.
+field() {
+  if [ "$1" = wall ]; then grep -oE '[0-9.]+s wall' | sed -E 's/s wall$//'; else grep -oE "$1 [0-9.]+s" | sed -E "s/^$1 //; s/s$//"; fi
+}
 
 {
   echo "# ci-runner benchmark ($(basename "$PWD"))"

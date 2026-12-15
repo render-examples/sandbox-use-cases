@@ -18,9 +18,9 @@ $ make test-remote
 ✓ 16 passed · …s wall (create …s · sync …s · test …s) · 4c-8g · ~$0.00…
 ```
 
-The goal is a CI loop of about **20 seconds for about a cent**, instead of minutes. Short loops matter
-even more when a coding agent runs the tests: every minute it waits on CI is a minute of context and
-tokens. **Numbers: TBD, see [`ts/bench/`](ts/bench/) and [`py/bench/`](py/bench/).**
+A run takes **seconds and costs a fraction of a cent**, instead of minutes. Short loops matter even
+more when a coding agent runs the tests: every minute it waits on CI is a minute of context and
+tokens. To measure it for your own suite, see [`ts/bench/`](ts/bench/) or [`py/bench/`](py/bench/).
 
 The same example comes in two languages. Each folder is self-contained, has the same `make`
 targets, and prints the same output:
@@ -71,15 +71,15 @@ sequenceDiagram
 **`make test-remote`** is the hot loop:
 
 1. Compute the key. Create a sandbox from `snapshotName: key` with a hard `timeoutSeconds: 600`.
-2. If there's no snapshot, print `no warm snapshot for <key>, warming (one-time, ~90s)`, warm, and
-   retry once.
+2. If there's no snapshot, print `no warm snapshot for <key>, warming (one-time, about a minute)`,
+   warm, and retry once.
 3. Sync the working tree. Tar and gzip every tracked and untracked file that isn't ignored, upload
    it, and extract it over the snapshot's copy.
 4. `exec make test`, streaming stdout and stderr as they arrive.
 5. In `finally`: download `reports/`, then delete the sandbox. Ctrl-C takes the same path.
 6. Print one summary line with the timings and the cost.
 
-The code is small on purpose. Each runner is about 550 lines, comments included, across seven files:
+The code is small on purpose. Each runner is about 650 lines, comments included, across eight files:
 
 | File | Does |
 | --- | --- |
@@ -87,6 +87,7 @@ The code is small on purpose. Each runner is about 550 lines, comments included,
 | `ci/key.ts` / `key.py` | The snapshot key |
 | `ci/sync.ts` / `sync.py` | Tree up (tar.gz), `reports/` down, JUnit counting |
 | `ci/sandbox.ts` / `sandbox.py` | SDK helpers: group get-or-create, streaming exec, safe terminate |
+| `ci/cost.ts` / `cost.py` | Plan prices, the per-run cost estimate, and number formatting |
 | `ci/warm.ts` / `warm.py` | Build the snapshot; `clean-snapshots` |
 | `ci/run.ts` / `run.py` | The hot path and the CLI (`test`, `warm`, `clean-snapshots`) |
 | `ci/setup.sh` | Everything that goes into the snapshot |
@@ -142,11 +143,10 @@ The trade-offs:
   once, outside the test loop. You can still take a runtime snapshot on top to get warm processes.
 - Restores always use the image the snapshot came from, and only within the same sandbox group.
 
-> **Open question, to verify on a real account (milestone 1 spike):** whether `dockerd` and the
-> Compose Postgres come back healthy from a runtime snapshot, and whether the default image ships
-> Docker. `ci/setup.sh` installs Docker with `get.docker.com` if it's missing, and starts `dockerd`
-> directly if there's no systemd. If Docker doesn't survive a restore, the fallback is to install
-> Postgres from apt in `setup.sh`. Nothing else changes.
+The default image doesn't ship Docker, so `ci/setup.sh` installs it with `get.docker.com`. The
+sandbox can't start the Docker service through systemd, so the script then starts `dockerd`
+directly. Both the daemon and the Compose Postgres come back healthy from the runtime snapshot: a
+restore takes under a second, and the integration tests can connect to Postgres right away.
 
 ### `ttlSeconds` instead of a cleanup job
 
@@ -162,7 +162,7 @@ A sandbox bills until it ends. Three things together make sure each one ends:
 
 1. **`timeoutSeconds: 600` at create.** Render ends the sandbox after 10 minutes no matter what
    happens to the runner: a hung test, a laptop closing, a CI runner losing power. Set it with
-   `TIMEOUT_SECONDS`. It's the backstop.
+   `TIMEOUT_SECONDS`. It's the backstop. If it ends the sandbox mid-run, the runner exits with 124.
 2. **`try`/`finally`.** Download the reports, then `terminate()`, on success, on test failure and on
    any thrown error. The cleanup itself never throws, so it can't hide the original error.
 3. **Ctrl-C takes the same path.** In TypeScript, a SIGINT handler aborts an `AbortSignal` that every
@@ -186,8 +186,8 @@ with exactly the remote `make test` exit code. (`make` reports any failure of it
 so `make test-remote` exits 0 or 2.)
 
 The tests write JUnit files to `reports/`, and Playwright keeps traces of failed tests there too. The
-runner brings `reports/` back in `finally`, so a failure in CI comes with its evidence. The GitHub
-workflows upload it as an artifact.
+runner brings `reports/` back in `finally`, so a failure in CI comes with its evidence. Upload it
+as a build artifact.
 
 ### No secrets in snapshots
 
@@ -233,18 +233,12 @@ $0.152/h for 8 GB and $0.304/h for 16 GB. Snapshot storage is $0.08 per GB-month
 
 - The runner prints an **upper bound**: every CPU counted as busy for the sandbox's whole life, from
   `create` to `terminate`. CPU is billed only while it's active, so the real number is lower.
-- A **warm** on 4c-8g that takes about 90 seconds costs about $0.016. It happens once per lockfile
+- A **warm** on 4c-8g takes about a minute and costs about a cent. It happens once per lockfile
   change.
 - **Storage**: a snapshot of a few GB costs a few tens of cents a month. The warm step prints the
   size and the monthly cost. With a 7-day TTL you typically keep one or two per plan and language.
 - A bigger plan costs more per second but can finish sooner. If the suite parallelizes well, 8c-16g
   can cost the same per run as 4c-8g and save wall time. `bench/` measures this.
-
-## Numbers
-
-**TBD, see [`ts/bench/README.md`](ts/bench/README.md) and [`py/bench/README.md`](py/bench/README.md).**
-They compare a cold local run, the GitHub-hosted `native` job, and sandboxes on 2c-4g, 4c-8g and
-8c-16g. The target is 20 seconds or less for the hot path on 4c-8g.
 
 ## Configuration
 
@@ -257,23 +251,20 @@ They compare a cold local run, the GitHub-hosted `native` job, and sandboxes on 
 | `TIMEOUT_SECONDS` | `600` | Hard cap on a test sandbox's lifetime. |
 | `EGRESS` | `allow-all` | `deny-all` cuts the test sandbox off from the internet. |
 
-## Running it in GitHub Actions
+## Running it in CI
 
-[`.github/workflows/ci-runner-ts.yml`](../.github/workflows/ci-runner-ts.yml) and
-[`ci-runner-py.yml`](../.github/workflows/ci-runner-py.yml) each have two jobs:
-
-- **`sandbox`** runs `make test-remote` with the `RENDER_API_KEY` and `RENDER_WORKSPACE_ID` repository
-  secrets. The job only needs Node or uv to run the runner, because everything else is in the snapshot.
-- **`native`** runs `make test` on `ubuntu-latest` with Postgres as a service container. It's there
-  for comparison.
+Store `RENDER_API_KEY` and `RENDER_WORKSPACE_ID` as secrets in your CI provider and run
+`make test-remote`. The CI job only needs Node.js (TypeScript) or uv (Python) to start the runner:
+Docker, Postgres, dependencies and browsers are all in the snapshot. Upload `reports/` as an
+artifact so failed runs keep their JUnit files and Playwright traces.
 
 ## Things to know
 
 - **Deleted files.** The sync extracts *over* the snapshot's copy. A file you deleted or renamed
   locally stays in the sandbox until the next warm, so a renamed test file runs under both names.
   Run `make warm` to reset.
-- **First run.** The first `make test-remote` for each key and plan warms, which takes a few
-  minutes. Every run after that is the fast path. Two runs that miss at the same time both warm,
+- **First run.** The first `make test-remote` for each key and plan warms, which takes about a
+  minute. Every run after that is the fast path. Two runs that miss at the same time both warm,
   and the newer snapshot wins.
 - **What's in the snapshot is what `setup.sh` installed.** If you add a system package, put it in
   `ci/setup.sh`. That changes the key, so the next run re-warms.

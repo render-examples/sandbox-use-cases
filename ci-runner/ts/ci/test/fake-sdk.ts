@@ -1,6 +1,12 @@
 // An in-memory stand-in for `new Render().sandboxes`, with just the calls the runner makes.
 // Tests script what each `exec` does and then inspect what happened.
-import { AbortError, SandboxSnapshotNotFoundError, type SandboxesClient, type SandboxExecEvent } from "@renderinc/sdk";
+import {
+  AbortError,
+  type SandboxExecEvent,
+  type SandboxesClient,
+  SandboxNotFoundError,
+  SandboxSnapshotNotFoundError,
+} from "@renderinc/sdk";
 
 type Script = (command: string, signal?: AbortSignal) => AsyncGenerator<SandboxExecEvent>;
 
@@ -32,7 +38,9 @@ export class FakeSandboxes {
     return [...this.sandboxes.values()].filter((s) => s.status !== "terminated").map((s) => s.id);
   }
 
-  async listGroups() {
+  /** Everything fits on the first page, so a cursor (asking for the next page) gets an empty one. */
+  async listGroups({ cursor }: { cursor?: string } = {}) {
+    if (cursor) return [];
     return this.groups.map((g) => ({ sandboxGroup: g, cursor: g.id }));
   }
 
@@ -60,6 +68,12 @@ export class FakeSandboxes {
     return [...this.sandboxes.values()]
       .filter((s) => s.name === name)
       .map((sandbox) => ({ sandbox, cursor: sandbox.id }));
+  }
+
+  async get(id: string) {
+    const sandbox = this.sandboxes.get(id);
+    if (!sandbox) throw new SandboxNotFoundError(`sandbox ${id} not found`, 404);
+    return sandbox;
   }
 
   async terminate(id: string) {
@@ -122,7 +136,8 @@ class FakeSnapshots {
     };
   }
 
-  async list() {
+  async list({ cursor }: { cursor?: string } = {}) {
+    if (cursor) return [];
     return [...this.names].map((name, i) => ({ snapshot: { id: `snp-${i + 1}`, name }, cursor: name }));
   }
 

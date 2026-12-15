@@ -72,13 +72,17 @@ export async function syncTree(
   return { files: files.length, bytes: archive.length };
 }
 
+/** Runs in `finally`, after Ctrl-C too, so it gets its own deadline instead of the run's AbortSignal. */
+const REPORTS_TIMEOUT_MS = 60_000;
+
 /** Downloads reports/ (JUnit, Playwright traces) into the local reports/. Returns false if there were none. */
 export async function fetchReports(sandboxes: SandboxesClient, sandboxId: string, root: string): Promise<boolean> {
+  const signal = AbortSignal.timeout(REPORTS_TIMEOUT_MS);
   const { exitCode } = await sandboxes
-    .exec(sandboxId, `cd "${WORKDIR}" && test -d reports && tar -czf ${REPORTS_PATH} reports`)
+    .exec(sandboxId, `cd "${WORKDIR}" && test -d reports && tar -czf ${REPORTS_PATH} reports`, undefined, signal)
     .result();
   if (exitCode !== 0) return false;
-  const { data } = await sandboxes.download(sandboxId, REPORTS_PATH);
+  const { data } = await sandboxes.download(sandboxId, REPORTS_PATH, undefined, signal);
   rmSync(join(root, "reports"), { recursive: true, force: true });
   const result = spawnSync("tar", ["-C", root, "-xzf", "-"], { input: data });
   if (result.status !== 0) throw new Error(`unpacking reports failed: ${result.stderr}`);

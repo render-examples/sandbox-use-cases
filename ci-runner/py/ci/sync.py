@@ -94,10 +94,7 @@ def fetch_reports(sandboxes: SyncSandboxClient, sandbox_id: str, root: Path) -> 
         sandboxes.copy_from(sandbox_id, REPORTS_PATH, local)
         shutil.rmtree(root / "reports", ignore_errors=True)
         with tarfile.open(local) as tar:
-            if hasattr(tarfile, "data_filter"):  # Python 3.11.4+: refuse absolute paths and `..`
-                tar.extractall(root, filter="data")
-            else:
-                tar.extractall(root)
+            tar.extractall(root, filter="data")  # the archive comes from the sandbox: refuse absolute paths and `..`
     return True
 
 

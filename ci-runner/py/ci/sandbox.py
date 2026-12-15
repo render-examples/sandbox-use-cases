@@ -2,8 +2,15 @@
 
 import secrets
 import sys
+import time
 
-from render.sandbox import SandboxExecExit, SandboxGroup, SyncSandboxClient
+from render.sandbox import (
+    SandboxEndedError,
+    SandboxExecExit,
+    SandboxGroup,
+    SandboxNotFoundError,
+    SyncSandboxClient,
+)
 
 
 def log(line: str) -> None:
@@ -26,14 +33,45 @@ def sandbox_name(lang: str) -> str:
 
 
 def exec_stream(sandboxes: SyncSandboxClient, sandbox_id: str, command: str) -> int:
-    """Runs `command` with `bash -c` in the sandbox, streams its output live, and returns its exit code."""
-    for event in sandboxes.exec(sandbox_id, command):
-        if isinstance(event, SandboxExecExit):
-            return event.exit_code
-        stream = sys.stderr if event.stream == "stderr" else sys.stdout
-        stream.write(event.data)
-        stream.flush()
-    raise RuntimeError(f"exec ended without an exit code: {command}")
+    """Runs `command` with `bash -c` in the sandbox, streams its output live, and returns its exit code.
+    Raises SandboxEndedError if the sandbox ended mid-command, for example at its `timeout_seconds`."""
+    try:
+        for event in sandboxes.exec(sandbox_id, command):
+            if isinstance(event, SandboxExecExit):
+                return event.exit_code
+            stream = sys.stderr if event.stream == "stderr" else sys.stdout
+            stream.write(event.data)
+            stream.flush()
+        raise RuntimeError(f"exec ended without an exit code: {command}")
+    except SandboxEndedError:
+        raise
+    except Exception:
+        _raise_if_ended(sandboxes, sandbox_id)
+        raise
+
+
+# The API can still report `running` for a moment after a timed-out sandbox's stream closes.
+ENDED_CHECK_SECONDS = 5.0
+ENDED_POLL_SECONDS = 0.5
+
+
+def _raise_if_ended(sandboxes: SyncSandboxClient, sandbox_id: str) -> None:
+    """When a sandbox hits its timeout mid-exec, the stream just stops: the SDK raises SandboxExecError,
+    the same as for a dropped connection. Ask the API which one it was."""
+    waited = 0.0
+    while True:
+        try:
+            status = sandboxes.from_id(sandbox_id).status
+        except SandboxNotFoundError:  # from_id raises this for a terminated sandbox
+            status = "terminated"
+        except Exception:  # noqa: BLE001 - can't tell; let the original error through
+            return
+        if status in ("terminated", "errored"):
+            raise SandboxEndedError(f"sandbox {sandbox_id} is {status}", sandbox_status=status, status_code=409)
+        if waited >= ENDED_CHECK_SECONDS:
+            return
+        time.sleep(ENDED_POLL_SECONDS)
+        waited += ENDED_POLL_SECONDS
 
 
 def exec_quiet(sandboxes: SyncSandboxClient, sandbox_id: str, command: str) -> tuple[int, str]:

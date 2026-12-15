@@ -14,7 +14,7 @@ import {
   type SandboxesClient,
   SandboxSnapshotNotFoundError,
 } from "@renderinc/sdk";
-import { type Config, checkCredentials, ConfigError, readConfig, WORKDIR } from "./config.ts";
+import { type Config, ConfigError, checkCredentials, readConfig, WORKDIR } from "./config.ts";
 import { formatBytes, formatSeconds, formatUsd, runCostUsd } from "./cost.ts";
 import { snapshotKey } from "./key.ts";
 import { execStream, getOrCreateGroup, log, sandboxName, terminate } from "./sandbox.ts";
@@ -54,7 +54,7 @@ export async function runRemote(sandboxes: SandboxesClient, config: Config, sign
       sandbox = await restore();
     } catch (err) {
       if (!(err instanceof SandboxSnapshotNotFoundError)) throw err;
-      log(`no warm snapshot for ${key}, warming (one-time, ~90s)`);
+      log(`no warm snapshot for ${key}, warming (one-time, about a minute)`);
       await warm(sandboxes, config, group.id, key, signal);
       createdAt = now();
       sandbox = await restore(); // retry once; a second miss is a real error

@@ -59,7 +59,7 @@ def run_remote(sandboxes: SyncSandboxClient, config: Config) -> int:
         try:
             sandbox = restore()
         except SnapshotNotFoundError:
-            log(f"no warm snapshot for {key}, warming (one-time, ~90s)")
+            log(f"no warm snapshot for {key}, warming (one-time, about a minute)")
             warm(sandboxes, config, group.id, key)
             created_at = time.monotonic()
             sandbox = restore()  # retry once; a second miss is a real error

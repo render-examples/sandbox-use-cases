@@ -80,6 +80,6 @@ def clean_snapshots(sandboxes: SyncSandboxClient, config: Config, group_id: str)
                 deleted += 1
             except SnapshotNotReadyError:
                 log(f"! skipped {snapshot.id} {snapshot.name}: still being captured")
-        if len(page.snapshots) < 100:
+        if not page.snapshots:  # a short page isn't the last one; only an empty page is
             return deleted
         cursor = page.next_cursor

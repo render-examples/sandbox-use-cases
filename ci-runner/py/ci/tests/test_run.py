@@ -6,9 +6,10 @@ import signal
 import tarfile
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
-from render.sandbox import SandboxEndedError, SandboxExecExit, SandboxExecOutput
+from render.sandbox import SandboxEndedError, SandboxExecError, SandboxExecExit, SandboxExecOutput
 
 from ci.config import ROOT, read_config
 from ci.key import KEY_INPUTS, snapshot_key
@@ -64,7 +65,7 @@ def test_warms_when_the_snapshot_is_missing_then_retries_once(capsys):
         f"create from {key}",
         "terminate sbx-2",
     ]
-    assert f"no warm snapshot for {key}, warming (one-time, ~90s)\n" in capsys.readouterr().out
+    assert f"no warm snapshot for {key}, warming (one-time, about a minute)\n" in capsys.readouterr().out
     assert 'cd "$HOME/ci-runner" && bash ci/setup.sh' in fake.execs
     assert fake.live() == []
 
@@ -153,6 +154,42 @@ def test_main_returns_124_when_the_sandbox_hits_its_timeout(warm_fake):
     warm_fake.make_test = timed_out
     assert main(["test"], warm_fake) == 124
     assert warm_fake.live() == []
+
+
+def stream_stops(_command):
+    yield SandboxExecOutput(stream="stdout", data="hanging…\n")
+    raise SandboxExecError("sandbox exec stream ended without an exit event")
+
+
+def test_main_returns_124_when_the_exec_stream_just_stops_because_the_sandbox_timed_out(warm_fake, monkeypatch, capsys):
+    monkeypatch.setattr("ci.sandbox.time.sleep", lambda _seconds: None)
+    # What the real API does: `running` for a moment after the stream closes, then `terminated`.
+    real_from_id, checks = warm_fake.from_id, []
+
+    def from_id(sandbox_id):
+        checks.append(sandbox_id)
+        sandbox = real_from_id(sandbox_id)
+        return replace_status(sandbox, "terminated" if len(checks) > 1 else "running")
+
+    monkeypatch.setattr(warm_fake, "from_id", from_id)
+    warm_fake.make_test = stream_stops
+    assert main(["test"], warm_fake) == 124
+    assert len(checks) == 2
+    assert "did it hit TIMEOUT_SECONDS?" in capsys.readouterr().out
+    assert warm_fake.live() == []
+
+
+def test_main_returns_1_when_the_exec_stream_drops_but_the_sandbox_is_still_running(warm_fake, monkeypatch):
+    sleeps = []
+    monkeypatch.setattr("ci.sandbox.time.sleep", sleeps.append)
+    warm_fake.make_test = stream_stops
+    assert main(["test"], warm_fake) == 1
+    assert sum(sleeps) == 5.0  # gave up after ENDED_CHECK_SECONDS
+    assert warm_fake.live() == []
+
+
+def replace_status(sandbox, status):
+    return SimpleNamespace(**{**vars(sandbox), "status": status})
 
 
 def test_main_returns_1_with_a_message_for_bad_settings(monkeypatch, capsys):
