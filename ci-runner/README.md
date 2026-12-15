@@ -174,6 +174,8 @@ The gap people miss is an interrupt *during* `create()`. The sandbox exists, but
 So every sandbox gets a unique `name`, and if `finally` has no ID it calls `list({ name })` and
 terminates what it finds. The runner tests cover all four paths with a fake SDK: failed test, thrown
 error, Ctrl-C during the run, and Ctrl-C during create. Each must leave zero sandboxes.
+`ci/leak-check.sh` checks the same thing on a real account. It runs a failing test, a test that hangs
+past `TIMEOUT_SECONDS=60`, and a Ctrl-C, then lists any live sandboxes this example left behind.
 
 ### Stream output and propagate the exit code
 
