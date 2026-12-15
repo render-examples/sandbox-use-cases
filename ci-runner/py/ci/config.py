@@ -66,4 +66,4 @@ def check_credentials(env: Mapping[str, str] = os.environ) -> None:
     """The SDK reads both variables itself; check them up front for a clearer message."""
     for name in ("RENDER_API_KEY", "RENDER_WORKSPACE_ID"):
         if not env.get(name):
-            raise ConfigError(f"{name} is not set. See README.md#prerequisites")
+            raise ConfigError(f"{name} is not set (see README.md)")

@@ -65,7 +65,7 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): Config {
 export function checkCredentials(env: NodeJS.ProcessEnv = process.env): void {
   for (const name of ["RENDER_API_KEY", "RENDER_WORKSPACE_ID"]) {
     if (!env[name]) {
-      throw new ConfigError(`${name} is not set. See README.md#prerequisites`);
+      throw new ConfigError(`${name} is not set (see README.md)`);
     }
   }
 }
