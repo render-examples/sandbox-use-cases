@@ -1,0 +1,26 @@
+[project]
+name = "ci-runner-py"
+version = "0.1.0"
+description = "A FastAPI + Postgres app whose tests run in Render Sandboxes"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115",
+    "psycopg[binary]>=3.2",
+    "uvicorn>=0.30",
+]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.27",
+    "pytest>=8.3",
+    "pytest-playwright>=0.5",
+    # The runner in ci/ (Render SDK + stdlib only).
+    "render>=1.10.0",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["app/tests"]
+pythonpath = ["."]
