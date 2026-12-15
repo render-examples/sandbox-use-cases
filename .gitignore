@@ -12,5 +12,7 @@ playwright-report/
 
 # Local benchmark scratch
 bench/*.log
+bench/*.times
+bench/*.txt
 
 .DS_Store
