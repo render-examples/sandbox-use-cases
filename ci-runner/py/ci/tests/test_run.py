@@ -65,7 +65,7 @@ def test_warms_when_the_snapshot_is_missing_then_retries_once(capsys):
         f"create from {key}",
         "terminate sbx-2",
     ]
-    assert f"no warm snapshot for {key}, warming (one-time, ~90s)\n" in capsys.readouterr().out
+    assert f"no warm snapshot for {key}, warming (one-time, about a minute)\n" in capsys.readouterr().out
     assert 'cd "$HOME/ci-runner" && bash ci/setup.sh' in fake.execs
     assert fake.live() == []
 

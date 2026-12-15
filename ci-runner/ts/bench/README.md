@@ -1,46 +1,33 @@
 # Benchmarks (TypeScript)
 
-How long `make test-remote` takes and what it costs, against the same suite run on a laptop and on
-a GitHub-hosted runner.
+Measure how long `make test-remote` takes and what it costs on each plan, optionally next to the same
+suite run on your machine.
 
-## Results
+```sh
+export RENDER_API_KEY=... RENDER_WORKSPACE_ID=tea-...
+bench/bench.sh                     # N=5 runs on each of 2c-4g, 4c-8g and 8c-16g
+N=10 PLANS="4c-8g" bench/bench.sh  # more runs, one plan
+LOCAL=1 bench/bench.sh             # also time `make test` locally
+```
 
-**TBD.** These need a Render account; nothing here has been measured yet.
+For each plan, the script runs one `make warm`, then `N` runs of `make test-remote`. It reads the
+timings from each run's summary line and writes a table of medians to `bench/results.md`:
 
-| Where | Warm (one-time) | Wall | Create | Sync | Test | Cost/run |
-| --- | --- | --- | --- | --- | --- | --- |
-| Laptop, `make test` (cold) | – | TBD | – | – | – | – |
-| GitHub `native` job | – | TBD | – | – | – | – |
-| Sandbox 2c-4g | TBD | TBD | TBD | TBD | TBD | TBD |
-| Sandbox 4c-8g | TBD | TBD | TBD | TBD | TBD | TBD |
-| Sandbox 8c-16g | TBD | TBD | TBD | TBD | TBD | TBD |
+- **Warm** is the one-time cost of building the snapshot for that plan.
+- **Wall** is the whole command as you'd feel it: key, create, sync, test, report download and delete.
+- **Create**, **Sync** and **Test** break that down.
+- **Cost/run** is the upper bound the runner prints. It counts every CPU as busy for the sandbox's
+  whole lifetime.
 
-Target from the spec: the hot path takes 20 seconds or less on 4c-8g.
+With `LOCAL=1`, the script also times `make test` on your machine. Install the dependencies first
+(`npm ci`, `npx playwright install chromium`) and start Postgres (`make db-up`). Note the machine's
+CPU, RAM and OS next to the result.
 
-## Method
+Tips:
 
-- **Sandbox rows.** `bench/bench.sh` runs one `make warm` per plan, then `N` (default 5)
-  `make test-remote` runs. It reads the timings from each run's summary line and writes the medians
-  to `bench/results.md`. *Wall* is the whole command as you'd feel it: key, create, sync, test,
-  report download and delete. *Cost/run* is the upper bound that the runner prints. It bills every CPU
-  for the sandbox's whole lifetime.
-
-  ```sh
-  export RENDER_API_KEY=... RENDER_WORKSPACE_ID=tea-...
-  bench/bench.sh                     # N=5 on 2c-4g, 4c-8g and 8c-16g
-  N=10 PLANS="4c-8g" bench/bench.sh
-  ```
-
-- **Laptop (cold).** `LOCAL=1 bench/bench.sh` also times `make test` locally. "Cold" means a
-  fresh shell with deps already installed (`npm ci`, `npx playwright install chromium`) and Postgres up
-  (`make db-up`). Record the machine (CPU, RAM, OS) next to the number.
-
-- **GitHub native.** Take the duration of the `native` job's `make ... test` step from the
-  [workflow](../../../.github/workflows/ci-runner-ts.yml) runs. Use the median of 5 runs on
-  `ubuntu-latest`. Count the job's setup steps (checkout, install, browsers) separately. They're
-  the part the warm snapshot removes.
-
-- Run everything from the same region as the sandbox group, if you can. Upload and exec latency show
-  up in *Sync* and *Create*.
-- Re-run after any change to the lockfile, `ci/setup.sh`, `compose.yaml` or migrations. Each of
-  those changes the snapshot key, so the first run re-warms.
+- Run from a machine close to the sandbox group's region. Upload and exec latency show up in
+  *Create* and *Sync*.
+- A change to the lockfile, `ci/setup.sh`, `compose.yaml` or a migration changes the snapshot key,
+  so the first run after it re-warms.
+- A run costs a fraction of a cent, so the default (5 runs on 3 plans, plus a warm per plan) costs
+  well under $0.10.

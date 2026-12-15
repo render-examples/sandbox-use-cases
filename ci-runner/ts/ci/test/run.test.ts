@@ -85,7 +85,7 @@ describe("runRemote", () => {
       `create from ${key}`,
       "terminate sbx-2",
     ]);
-    expect(output).toContain(`no warm snapshot for ${key}, warming (one-time, ~90s)\n`);
+    expect(output).toContain(`no warm snapshot for ${key}, warming (one-time, about a minute)\n`);
     expect(fake.execs).toContain('cd "$HOME/ci-runner" && bash ci/setup.sh');
     expect(fake.live()).toEqual([]);
   });

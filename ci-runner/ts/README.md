@@ -11,7 +11,7 @@ how it works.
 export RENDER_API_KEY=rnd_...          # https://render.com/docs/api#1-create-an-api-key
 export RENDER_WORKSPACE_ID=tea-...     # workspace settings in the Render Dashboard
 
-make test-remote                       # first run warms a snapshot (a few minutes), then ~20 s a run
+make test-remote                       # first run warms a snapshot (about a minute), then seconds a run
 ```
 
 | Target | What it does |

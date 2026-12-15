@@ -6,7 +6,7 @@ to put them together.
 
 | Use case | What it shows | Languages |
 | --- | --- | --- |
-| [`ci-runner`](ci-runner/) | Run your test suite, including Postgres and Playwright, in a sandbox restored from a warm runtime snapshot. Runs `make test` on your working tree in about 20 seconds for about a cent, with no commit or push. | [TypeScript](ci-runner/ts/) · [Python](ci-runner/py/) |
+| [`ci-runner`](ci-runner/) | Run your test suite, including Postgres and Playwright, in a sandbox restored from a warm runtime snapshot. Runs `make test` on your working tree in seconds, for a fraction of a cent, with no commit or push. | [TypeScript](ci-runner/ts/) · [Python](ci-runner/py/) |
 
 Each language folder is self-contained. You can copy it into your own repo and it works.
 
@@ -23,10 +23,10 @@ Each language folder is self-contained. You can copy it into your own repo and i
 
 ## Links
 
-- Sandboxes overview: https://render.com/docs/sandboxes
-- TypeScript SDK: https://render.com/docs/sandboxes-sdk-typescript
-- Python SDK: https://render.com/docs/sandboxes-sdk-python
-- API reference: https://api-docs.render.com/reference/create-sandbox
+- [Sandboxes overview](https://render.com/docs/sandboxes)
+- [TypeScript SDK](https://render.com/docs/sandboxes-sdk-typescript)
+- [Python SDK](https://render.com/docs/sandboxes-sdk-python)
+- [API reference: create a sandbox](https://api-docs.render.com/reference/create-sandbox)
 
 ## License
 
