@@ -1,0 +1,18 @@
+# Dependencies
+node_modules/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Test output (the runner downloads these from the sandbox)
+reports/
+test-results/
+playwright-report/
+
+# Local benchmark scratch
+bench/*.log
+bench/*.times
+bench/*.txt
+
+.DS_Store
