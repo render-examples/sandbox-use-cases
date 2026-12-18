@@ -11,7 +11,9 @@
 #                  It is passed to curl on stdin, never on the command line, and never printed.
 # E2E_BASE_URL_PY  optional: a second service (the Python one). The suite then runs against both,
 #                  with [ts] / [py] prefixes.
-# E2E_COMMIT       optional: the commit to report; defaults to `git rev-parse HEAD`.
+# E2E_LABEL        optional: a label for a single-service run, like "ts" or "py", shown as [ts] / [py].
+# E2E_COMMIT       optional: the commit to report; defaults to RENDER_GIT_COMMIT on Render (for example
+#                  in a one-off job), else `git rev-parse HEAD`.
 #
 # Prints PASS:/FAIL: lines, then COMMIT=<sha> and VERIFIED_AT=<YYYY-MM-DD>. Exits non-zero on any FAIL.
 set -uo pipefail
@@ -222,9 +224,9 @@ if [ -n "${E2E_BASE_URL_PY:-}" ]; then
   suite "$E2E_BASE_URL" "[ts] "
   suite "$E2E_BASE_URL_PY" "[py] "
 else
-  suite "$E2E_BASE_URL" ""
+  suite "$E2E_BASE_URL" "${E2E_LABEL:+[$E2E_LABEL] }"
 fi
 
-echo "COMMIT=${E2E_COMMIT:-$(git -C "$HERE" rev-parse HEAD 2>/dev/null || echo unknown)}"
+echo "COMMIT=${E2E_COMMIT:-${RENDER_GIT_COMMIT:-$(git -C "$HERE" rev-parse HEAD 2>/dev/null || echo unknown)}}"
 echo "VERIFIED_AT=$(date -u +%Y-%m-%d)"
 exit "$fail"

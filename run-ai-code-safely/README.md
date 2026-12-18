@@ -179,6 +179,10 @@ E2E_BASE_URL=https://code-runner-ts.onrender.com RUNNER_TOKEN=... RENDER_API_KEY
 ```
 
 Set `E2E_BASE_URL_PY` as well to run the suite against both services, with `[ts]` and `[py]` prefixes.
+You can also run it on Render itself as a [one-off job](https://render.com/docs/one-off-jobs) on either
+service, so the keys never leave the service's environment. For example, on `code-runner-py`:
+`E2E_BASE_URL=https://code-runner-py.onrender.com E2E_LABEL=py bash ../scripts/e2e.sh`. On Render,
+`COMMIT` comes from `RENDER_GIT_COMMIT`.
 `RENDER_API_KEY` is used only to ask the Render API (`GET /v1/sandboxes/{id}`) whether each returned
 sandbox is terminated. The script passes it to curl through a config pipe, never on the command line,
 and never prints it.
