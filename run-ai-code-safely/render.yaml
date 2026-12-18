@@ -31,8 +31,9 @@ services:
     rootDir: run-ai-code-safely/py
     region: oregon
     plan: starter
-    # Installs exactly what uv.lock pins into .venv, using the Python that PYTHON_VERSION selects.
-    buildCommand: pip install uv && UV_PYTHON_PREFERENCE=only-system uv sync --frozen --no-dev
+    # Render's Python runtime ships uv, so this installs exactly what uv.lock pins into .venv, using
+    # the Python that PYTHON_VERSION selects.
+    buildCommand: uv sync --frozen --no-dev
     startCommand: .venv/bin/uvicorn app.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /healthz
     envVars:
