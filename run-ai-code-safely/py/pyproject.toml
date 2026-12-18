@@ -1,0 +1,33 @@
+[project]
+name = "run-ai-code-safely-py"
+version = "0.1.0"
+description = "A code-runner API that runs untrusted Python in disposable Render Sandboxes"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115",
+    "render>=1.10.0",
+    "uvicorn>=0.30",
+]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.27",
+    "pytest>=8.3",
+    # Type-checks the service against the real SDK; the fake in app/tests can't catch signature drift.
+    "pyright>=1.1.400",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["app/tests"]
+pythonpath = ["."]
+
+[tool.pyright]
+include = ["app"]
+# The tests pass a duck-typed fake SDK where the real client is expected.
+exclude = ["app/tests"]
+
+[tool.ruff]
+line-length = 120

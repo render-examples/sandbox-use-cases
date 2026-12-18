@@ -1,0 +1,46 @@
+# Blueprint for the code runner: the same API in TypeScript and in Python. Deploy one or both.
+# Path in the repo: run-ai-code-safely/render.yaml (point the Blueprint at this file).
+#
+# Render Sandboxes is in public beta and runs in Oregon only, so the services run there too.
+# The three secrets are `sync: false`: the Dashboard asks for them when you create the Blueprint,
+# and they never live in this file.
+services:
+  - type: web
+    name: code-runner-ts
+    runtime: node
+    rootDir: run-ai-code-safely/ts
+    region: oregon
+    plan: starter
+    buildCommand: npm ci --omit=dev
+    # Node 22.18+ runs .ts files directly (type stripping is on by default), so there's no build step.
+    startCommand: node app/src/main.ts
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: "22.18.0"
+      - key: RENDER_API_KEY
+        sync: false
+      - key: RENDER_WORKSPACE_ID
+        sync: false
+      - key: RUNNER_TOKEN
+        sync: false
+
+  - type: web
+    name: code-runner-py
+    runtime: python
+    rootDir: run-ai-code-safely/py
+    region: oregon
+    plan: starter
+    # Installs exactly what uv.lock pins into .venv, using the Python that PYTHON_VERSION selects.
+    buildCommand: pip install uv && UV_PYTHON_PREFERENCE=only-system uv sync --frozen --no-dev
+    startCommand: .venv/bin/uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: RENDER_API_KEY
+        sync: false
+      - key: RENDER_WORKSPACE_ID
+        sync: false
+      - key: RUNNER_TOKEN
+        sync: false
