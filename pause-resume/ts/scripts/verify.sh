@@ -10,7 +10,8 @@ for var in RENDER_API_KEY RENDER_WORKSPACE_ID; do
   if [ -z "${!var:-}" ]; then echo "FAIL: $var is not set (see .env.example)"; exit 1; fi
 done
 
-npm ci --no-audit --no-fund --loglevel=error
+# --include=dev: a NODE_ENV=production shell would otherwise skip tsc, Biome and Vitest.
+npm ci --include=dev --no-audit --no-fund --loglevel=error
 npm run --silent typecheck
 npm run --silent lint >/dev/null
 npm test --silent >/dev/null && echo "PASS: unit tests (fake SDK)"

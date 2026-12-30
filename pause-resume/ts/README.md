@@ -30,6 +30,9 @@ step:
 
 `E2E_IDLE=1 npm run e2e` also creates a sandbox with `idleTimeoutSeconds: 300` (the documented
 minimum), stops calling it, and checks that it suspends on its own. That adds 5 to 10 minutes.
+Before that, it creates and immediately terminates a probe sandbox with `idleTimeoutSeconds: 60` and
+prints whether the API accepted that value (`idleTimeoutSeconds=60: accepted, ...` or `rejected: ...`).
+The probe records API behavior only; it's not an assertion.
 
 ## Prerequisites
 
@@ -88,10 +91,13 @@ a restart.
 
 The e2e script terminates every sandbox it creates in a `finally` block, including when a step
 fails. Each sandbox also has `timeoutSeconds: 1800`, so if the process is killed before cleanup
-runs, Render ends the sandbox after 30 minutes. To check for leftovers:
+runs, Render ends the sandbox after 30 minutes. To check for leftovers with the
+[Render CLI](https://render.com/docs/cli):
 
 ```sh
-render sandboxes list --output json   # look for names starting with pause-resume-
+# The Render CLI reads RENDER_API_KEY, but takes the workspace from RENDER_WORKSPACE
+# (or `render workspace set`), not RENDER_WORKSPACE_ID.
+RENDER_WORKSPACE="$RENDER_WORKSPACE_ID" render sandboxes list --output json   # names start with pause-resume-
 ```
 
 ## Other commands
