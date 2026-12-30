@@ -7,6 +7,7 @@ to put them together.
 | Use case | What it shows | Languages |
 | --- | --- | --- |
 | [`ci-runner`](ci-runner/) | Run your test suite, including Postgres and Playwright, in a sandbox restored from a warm runtime snapshot. Runs `make test` on your working tree in seconds, for a fraction of a cent, with no commit or push. | [TypeScript](ci-runner/ts/) · [Python](ci-runner/py/) |
+| [`pause-resume`](pause-resume/) | Suspend a sandbox to stop paying for idle compute, then wake it with an exec, a file transfer or a request to its public URL. The same process and its in-memory state are still there. | [TypeScript](pause-resume/ts/) |
 
 Each language folder is self-contained. You can copy it into your own repo and it works.
 
